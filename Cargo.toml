@@ -1,0 +1,8 @@
+[package]
+name = "internet-check"
+version = "0.3.0"
+edition = "2021"
+
+[profile.release]
+strip = true
+opt-level = "s"

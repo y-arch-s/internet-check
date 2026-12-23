@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Internet Check</title>
+<link rel="icon" href="data:,">
+<style>/*REPORT_CSS*/
+header{position:sticky;top:0;z-index:2;background:var(--card);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding-block:12px}
+header strong{font-size:18px;margin-right:auto}
+button{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:8px 14px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--accent)}
+button.main{background:#0b63a5;border-color:#0b63a5;color:#fff}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+#live h1{font-size:28px;line-height:1.2}
+#live>p{margin-top:8px;color:var(--soft);max-width:60ch}
+progress{width:100%;height:10px;margin-top:18px;accent-color:var(--accent)}
+.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+.actions span{color:var(--soft);font-size:14px;overflow-wrap:anywhere}
+#msg{margin-bottom:12px;padding:10px 14px;border-radius:8px}
+.wait{color:var(--soft)}
+dialog{width:min(860px,94vw);height:min(860px,92vh);border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:0}
+dialog[open]{display:flex;flex-direction:column}
+dialog::backdrop{background:#0008}
+.top{padding:20px 20px 14px;border-bottom:1px solid var(--line)}
+.top h2{margin:0 0 4px;font-size:22px}.top p{color:var(--soft);font-size:15px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.tools input{flex:1 1 180px;min-width:0;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+#info{margin-top:10px;color:var(--ink)!important}
+#pick{flex:1;overflow:auto;padding:16px 20px;background:var(--bg)}
+fieldset{border:0;margin:0 0 18px;padding:0;min-width:0}legend{font-weight:600;padding:0 0 6px}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:2px 12px}
+.opts label{display:flex;gap:9px;align-items:center;padding:5px 6px;border-radius:6px;cursor:pointer;overflow-wrap:anywhere}
+.opts label:hover{background:var(--card)}
+.opts input{width:18px;height:18px;flex:none;accent-color:var(--accent)}
+.end{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:10px;padding:14px 20px;border-top:1px solid var(--line)}
+.end span{margin-right:auto}
+#err{color:var(--bad)}
+@media print{header,.actions{display:none}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <strong>Internet Check</strong>
+  <button id="edit">Choose websites</button>
+  <button id="start" class="main">Start check</button>
+</div></header>
+<main class="wrap">
+  <div id="msg" class="bad" role="alert" hidden></div>
+  <section id="live">
+    <h1 id="title">Ready to check your internet</h1>
+    <p id="step"></p>
+    <progress id="bar" max="100" value="0" aria-label="Check progress" hidden></progress>
+    <h2 id="count"></h2>
+    <div id="sites" class="groups"></div>
+  </section>
+  <section id="done" hidden>
+    <div class="actions">
+      <button id="copy">Copy summary</button>
+      <button id="show">Show report file</button>
+      <span id="file" role="status"></span>
+    </div>
+    <div id="report"></div>
+  </section>
+</main>
+<dialog id="dlg" aria-labelledby="dlgt">
+  <div class="top">
+    <h2 id="dlgt">Which websites do you use?</h2>
+    <p>Tick the ones you want tested. You can change this at any time.</p>
+    <div class="tools">
+      <button id="none">Untick all</button>
+      <input id="new" aria-label="Add another website" placeholder="Add another, such as example.com" spellcheck="false" autocomplete="off">
+      <button id="add">Add</button>
+    </div>
+    <p id="info" role="status"></p>
+  </div>
+  <div id="pick"></div>
+  <div class="end"><span id="ticked"></span><button id="cancel">Cancel</button><button id="save" class="main">Save websites</button></div>
+</dialog>
+<script>
+const $ = id => document.getElementById(id), q = location.search;
+let shown = '', timer, summary = '', gone = false;
+const LABEL = {wait: ['Waiting', 'wait'], ok: ['Opened', 'tag good'], slow: ['Slow', 'tag fair'], fail: ['Failed', 'tag bad']};
+const post = (path, body) => fetch(path + q, {method: 'POST', body});
+
+function alertBar(text) { $('msg').textContent = text; $('msg').hidden = !text; }
+
+function drawSites(sites, running) {
+  const groups = new Map();
+  for (const [g, n, s] of sites) { if (!groups.has(g)) groups.set(g, []); groups.get(g).push([n, s]); }
+  $('sites').replaceChildren(...[...groups].map(([g, list]) => {
+    const box = document.createElement('section'), h = document.createElement('h3'), ul = document.createElement('ul');
+    box.className = 'group'; h.textContent = g;
+    for (const [n, s] of list) {
+      const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('span');
+      a.textContent = n; if (running) [b.textContent, b.className] = LABEL[s]; li.append(a, b); ul.append(li);
+    }
+    box.append(h, ul); return box;
+  }));
+}
+
+function draw(s) {
+  $('start').disabled = $('edit').disabled = s.running;
+  $('start').textContent = s.running ? 'Checking' : s.html ? 'Check again' : 'Start check';
+  $('live').hidden = !!s.html; $('done').hidden = !s.html;
+  if (s.html) {
+    $('report').innerHTML = s.html; // built and escaped by the app
+    summary = s.summary; $('show').disabled = !s.file;
+    $('file').textContent = s.file ? 'Saved as ' + s.file : 'The report was not saved: ' + s.saveError;
+    return;
+  }
+  const done = s.sites.filter(x => x[2] !== 'wait').length;
+  $('title').textContent = s.running ? s.step : 'Ready to check your internet';
+  $('step').textContent = s.running ? 'This takes about a minute. Keep this window open.'
+    : 'Tests your Wi-Fi, router, internet line, speed and every website below. It takes about a minute and downloads up to 50 MB.';
+  $('bar').hidden = !s.running; $('bar').value = s.percent;
+  $('count').textContent = s.running ? `Websites (${done} of ${s.sites.length} checked)` : `Websites (${s.sites.length})`;
+  drawSites(s.sites, s.running);
+}
+
+async function poll() {
+  clearTimeout(timer);
+  let wait = 5000;
+  try {
+    const text = await (await fetch('/state' + q)).text(), s = JSON.parse(text);
+    if (gone) { gone = false; alertBar(''); }
+    if (text !== shown) { shown = text; draw(s); }
+    if (s.running) wait = 500;
+  } catch { gone = true; alertBar('The app has stopped. Close this window and open Internet Check again.'); }
+  timer = setTimeout(poll, wait);
+}
+
+$('start').onclick = async () => { $('start').disabled = true; try { await post('/start'); scrollTo(0, 0); } finally { poll(); } };
+$('show').onclick = () => post('/show-file');
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText(summary); $('copy').textContent = 'Copied'; }
+  catch { $('copy').textContent = 'Copy failed'; }
+  setTimeout(() => $('copy').textContent = 'Copy summary', 2000);
+};
+let choices = []; // {g: group, n: site, on: ticked}
+const MINE = 'My websites';
+function countTicked() {
+  const n = choices.filter(c => c.on).length;
+  $('ticked').textContent = n + (n === 1 ? ' website ticked' : ' websites ticked');
+}
+function drawChoices() {
+  const groups = new Map();
+  for (const c of choices) { if (!groups.has(c.g)) groups.set(c.g, []); groups.get(c.g).push(c); }
+  $('pick').replaceChildren(...[...groups].map(([g, list]) => {
+    const f = document.createElement('fieldset'), l = document.createElement('legend'), d = document.createElement('div');
+    l.textContent = g; d.className = 'opts';
+    for (const c of list) {
+      const lab = document.createElement('label'), box = document.createElement('input'), t = document.createElement('span');
+      box.type = 'checkbox'; box.checked = c.on; box.onchange = () => { c.on = box.checked; countTicked(); };
+      t.textContent = c.n;
+      lab.append(box, t); d.append(lab);
+    }
+    f.append(l, d); return f;
+  }));
+  countTicked();
+}
+async function choose() {
+  const r = await (await fetch('/choices' + q)).json();
+  choices = r.sites.map(([g, n, on]) => ({g, n, on}));
+  $('info').textContent = ''; $('new').value = '';
+  $('cancel').textContent = r.isNew ? 'Skip for now' : 'Cancel';
+  drawChoices(); $('dlg').showModal(); $('pick').scrollTop = 0;
+}
+function addSite() {
+  const typed = $('new').value.trim(); if (!typed) return true;
+  const n = typed.toLowerCase().replace(/^https?:\/\//, '').split(/[\/?#]/)[0];
+  if (!/^[\p{L}\p{N}-]+(\.[\p{L}\p{N}-]+)+(:\d+)?$/u.test(n)) { $('info').textContent = `"${typed}" is not a website address. Write it like example.com.`; return false; }
+  const have = choices.find(c => c.n === n);
+  if (have) have.on = true; else choices.unshift({g: MINE, n, on: true});
+  $('new').value = ''; $('info').textContent = n + ' added.'; drawChoices(); $('pick').scrollTop = 0; return true;
+}
+$('edit').onclick = choose;
+$('add').onclick = () => { addSite(); $('new').focus(); };
+$('new').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); addSite(); } };
+$('none').onclick = () => { choices.forEach(c => c.on = false); drawChoices(); };
+$('cancel').onclick = () => $('dlg').close();
+$('save').onclick = async () => {
+  if (!addSite()) return;
+  if (!choices.some(c => c.on)) { $('info').textContent = 'Tick at least one website first.'; return; }
+  const groups = new Map();
+  for (const c of choices) if (c.on) { if (!groups.has(c.g)) groups.set(c.g, []); groups.get(c.g).push(c.n); }
+  const r = await post('/sites', [...groups].map(([g, list]) => `[${g}]\n${list.join('\n')}\n`).join('\n'));
+  if (r.ok) { $('dlg').close(); poll(); } else $('info').textContent = await r.text();
+};
+addEventListener('pagehide', () => navigator.sendBeacon('/bye' + q));
+poll();
+fetch('/choices' + q).then(r => r.json()).then(r => { if (r.isNew) choose(); });
+</script>
+</body>
+</html>

@@ -1,0 +1,125 @@
+# Websites offered in the chooser. [Name] starts a group. * marks the ones ticked for a new user.
+[Google]
+google.com *
+youtube.com *
+mail.google.com *
+maps.google.com
+drive.google.com
+docs.google.com
+calendar.google.com
+meet.google.com
+photos.google.com
+translate.google.com
+
+[Work]
+outlook.office.com *
+teams.microsoft.com
+office.com
+sharepoint.com
+zoom.us
+slack.com
+notion.so
+miro.com
+trello.com
+atlassian.com
+figma.com
+dropbox.com
+icloud.com
+github.com
+gitlab.com
+stackoverflow.com
+
+[AI tools]
+chatgpt.com *
+claude.ai
+gemini.google.com
+copilot.microsoft.com
+perplexity.ai
+deepseek.com
+grok.com
+elevenlabs.io
+higgsfield.ai
+
+[Messaging and social]
+web.whatsapp.com *
+web.telegram.org
+messenger.com
+discord.com
+facebook.com *
+instagram.com *
+threads.com
+x.com
+tiktok.com
+snapchat.com
+linkedin.com
+reddit.com
+pinterest.com
+
+[Video, music and games]
+netflix.com
+primevideo.com
+disneyplus.com
+shahid.mbc.net
+spotify.com
+twitch.tv
+steampowered.com
+epicgames.com
+roblox.com
+
+[Shopping and travel]
+amazon.com *
+amazon.sa
+ebay.com
+aliexpress.com
+shein.com
+temu.com
+trendyol.com
+jarir.com
+extra.com
+paypal.com
+booking.com
+airbnb.com
+
+[News and learning]
+wikipedia.org *
+bing.com
+yahoo.com
+duckduckgo.com
+bbc.com
+cnn.com
+aljazeera.net
+alarabiya.net
+reuters.com
+coursera.org
+udemy.com
+khanacademy.org
+duolingo.com
+
+[Marketing and online stores]
+business.facebook.com
+ads.google.com
+analytics.google.com
+tagmanager.google.com
+ads.tiktok.com
+clarity.microsoft.com
+canva.com
+buffer.com
+respond.io
+hubspot.com
+mailchimp.com
+semrush.com
+wordpress.com
+salla.sa
+s.salla.sa
+zid.sa
+admin.shopify.com
+
+[Saudi services]
+absher.sa
+my.gov.sa
+zatca.gov.sa
+qiwa.sa
+gosi.gov.sa
+alrajhibank.com.sa
+alahli.com
+stc.com.sa
